@@ -59,10 +59,24 @@ div[data-baseweb="select"] * {
 """, unsafe_allow_html=True)
 
 # -------------------------------
-# Load Model
+# Load Model (Cached)
 # -------------------------------
-model = joblib.load("churn_model.pkl")
-model_columns = joblib.load("model_columns.pkl")
+@st.cache_resource
+def load_artifacts():
+    loaded_model = joblib.load("churn_model.pkl")
+    loaded_columns = joblib.load("model_columns.pkl")
+    return loaded_model, loaded_columns
+
+try:
+    model, model_columns = load_artifacts()
+except Exception as exc:
+    st.error(
+        "Failed to load `churn_model.pkl` or `model_columns.pkl`. "
+        "This usually happens when the model was pickled with a different `scikit-learn` or `numpy` version. "
+        "Retrain and re-save the model in this environment or pin matching package versions in `requirements.txt`."
+    )
+    st.exception(exc)
+    st.stop()
 
 # -------------------------------
 # Title
@@ -82,22 +96,21 @@ st.markdown("---")
 # AI Explanation Function
 # -------------------------------
 def generate_explanation(input_df, probability):
-
     reasons = []
 
-    if input_df['Complains'].values[0] == 1:
+    if input_df["Complains"].values[0] == 1:
         reasons.append("Customer has raised complaints")
 
-    if input_df['Subscription  Length'].values[0] < 12:
+    if input_df["Subscription  Length"].values[0] < 12:
         reasons.append("Short subscription duration")
 
-    if input_df['Frequency of use'].values[0] < 10:
+    if input_df["Frequency of use"].values[0] < 10:
         reasons.append("Low usage frequency")
 
-    if input_df['Customer Value'].values[0] < 200:
+    if input_df["Customer Value"].values[0] < 200:
         reasons.append("Low customer value")
 
-    if input_df['Call  Failure'].values[0] > 5:
+    if input_df["Call  Failure"].values[0] > 5:
         reasons.append("High call failure rate")
 
     if probability > 0.7:
@@ -113,7 +126,6 @@ def generate_explanation(input_df, probability):
 # Input Form
 # -------------------------------
 with st.form("form"):
-
     col1, col2 = st.columns(2)
 
     with col1:
@@ -140,8 +152,6 @@ with st.form("form"):
 # Prediction
 # -------------------------------
 if submit:
-
-    # Convert text → numeric
     complains_val = 1 if complains == "Yes" else 0
     tariff_val = 1 if tariff_plan == "Premium" else 0
     status_val = 1 if status == "Active" else 0
@@ -150,31 +160,23 @@ if submit:
     cluster_val = cluster_map[cluster]
 
     input_data = {
-        'Call  Failure': call_failure,
-        'Complains': complains_val,
-        'Subscription  Length': subscription_length,
-        'Charge  Amount': charge_amount,
-        'Seconds of Use': seconds_of_use,
-        'Frequency of use': frequency_of_use,
-        'Frequency of SMS': frequency_sms,
-        'Distinct Called Numbers': distinct_numbers,
-        'Age': age,
-        'Tariff Plan': tariff_val,
-        'Status': status_val,
-        'Customer Value': customer_value,
-        'Cluster': cluster_val
+        "Call  Failure": call_failure,
+        "Complains": complains_val,
+        "Subscription  Length": subscription_length,
+        "Charge  Amount": charge_amount,
+        "Seconds of Use": seconds_of_use,
+        "Frequency of use": frequency_of_use,
+        "Frequency of SMS": frequency_sms,
+        "Distinct Called Numbers": distinct_numbers,
+        "Age": age,
+        "Tariff Plan": tariff_val,
+        "Status": status_val,
+        "Customer Value": customer_value,
+        "Cluster": cluster_val,
     }
 
     input_df = pd.DataFrame([input_data])
-
-    final_df = pd.DataFrame(columns=model_columns)
-
-    for col in final_df.columns:
-        final_df[col] = 0
-
-    for col in input_df.columns:
-        if col in final_df.columns:
-            final_df[col] = input_df[col]
+    final_df = input_df.reindex(columns=model_columns, fill_value=0)
 
     prediction = model.predict(final_df)[0]
     probability = model.predict_proba(final_df)[0][1]
@@ -218,13 +220,13 @@ if submit:
     result_df["Prediction"] = result_text
     result_df["Probability"] = probability
 
-    csv = result_df.to_csv(index=False).encode('utf-8')
+    csv = result_df.to_csv(index=False).encode("utf-8")
 
     st.download_button(
         "📥 Download Result",
         data=csv,
         file_name="churn_result.csv",
-        mime="text/csv"
+        mime="text/csv",
     )
 
 # -------------------------------
