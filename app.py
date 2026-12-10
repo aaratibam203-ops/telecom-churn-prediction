@@ -1,16 +1,11 @@
-import streamlit as st
-import pandas as pd
 import joblib
+import pandas as pd
+import streamlit as st
 
-# -------------------------------
-# Page Config
-# -------------------------------
 st.set_page_config(page_title="Churn Predictor", layout="centered")
 
-# -------------------------------
-# CSS THEME (FIXED + READABLE)
-# -------------------------------
-st.markdown("""
+st.markdown(
+    """
 <style>
 .stApp {
     background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
@@ -56,45 +51,44 @@ div[data-baseweb="select"] * {
     width: 100%;
 }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
-# -------------------------------
-# Load Model (Cached)
-# -------------------------------
+
 @st.cache_resource
 def load_artifacts():
     loaded_model = joblib.load("churn_model.pkl")
     loaded_columns = joblib.load("model_columns.pkl")
     return loaded_model, loaded_columns
 
+
 try:
     model, model_columns = load_artifacts()
 except Exception as exc:
     st.error(
-        "Failed to load `churn_model.pkl` or `model_columns.pkl`. "
-        "This usually happens when the model was pickled with a different `scikit-learn` or `numpy` version. "
-        "Retrain and re-save the model in this environment or pin matching package versions in `requirements.txt`."
+        "Could not load `churn_model.pkl` or `model_columns.pkl`. "
+        "Match `scikit-learn` and `numpy` versions in `requirements.txt` to your Jupyter Notebook environment, "
+        "or re-save the `.pkl` files in this runtime environment."
     )
     st.exception(exc)
     st.stop()
 
-# -------------------------------
-# Title
-# -------------------------------
 st.title("📊 Telecom Customer Churn Prediction")
 
-st.markdown("""
+st.markdown(
+    """
 <div style='text-align:center;'>
 <h3>📡 Smart Telecom Analytics System</h3>
 <p>AI-powered churn prediction</p>
 </div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 st.markdown("---")
 
-# -------------------------------
-# AI Explanation Function
-# -------------------------------
+
 def generate_explanation(input_df, probability):
     reasons = []
 
@@ -122,9 +116,7 @@ def generate_explanation(input_df, probability):
 
     return reasons, risk
 
-# -------------------------------
-# Input Form
-# -------------------------------
+
 with st.form("form"):
     col1, col2 = st.columns(2)
 
@@ -148,9 +140,6 @@ with st.form("form"):
 
     submit = st.form_submit_button("🔍 Predict")
 
-# -------------------------------
-# Prediction
-# -------------------------------
 if submit:
     complains_val = 1 if complains == "Yes" else 0
     tariff_val = 1 if tariff_plan == "Premium" else 0
@@ -181,9 +170,6 @@ if submit:
     prediction = model.predict(final_df)[0]
     probability = model.predict_proba(final_df)[0][1]
 
-    # -------------------------------
-    # Result
-    # -------------------------------
     st.markdown("---")
     st.subheader("🎯 Prediction Result")
 
@@ -196,9 +182,6 @@ if submit:
 
     st.write(f"**Churn Probability:** {probability:.2f}")
 
-    # -------------------------------
-    # AI Explanation
-    # -------------------------------
     st.markdown("---")
     st.subheader("🤖 AI Explanation")
 
@@ -213,9 +196,6 @@ if submit:
     else:
         st.write("Customer behavior looks stable")
 
-    # -------------------------------
-    # Download Result
-    # -------------------------------
     result_df = input_df.copy()
     result_df["Prediction"] = result_text
     result_df["Probability"] = probability
@@ -229,8 +209,5 @@ if submit:
         mime="text/csv",
     )
 
-# -------------------------------
-# Footer
-# -------------------------------
 st.markdown("---")
 st.markdown("🚀 Telecom Churn Prediction | BCA Project")
